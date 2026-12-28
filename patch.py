@@ -114,7 +114,7 @@ def atomic_write(path, data):
 
 def patch_game(action, root, archive, backups):
     manifest = json.loads(archive.read("manifest.json"))
-    if manifest["format"] != "hero-realms-msdelta-1" or manifest["build"] != "27471145":
+    if manifest.get("localization") != "1227c" or manifest["format"] != "hero-realms-msdelta-1" or manifest["build"] != "27471145":
         raise ValueError("补丁清单格式不匹配")
     for name, expected in manifest["anchors"].items():
         if file_hash(safe_path(root, name)) != expected:
@@ -122,13 +122,18 @@ def patch_game(action, root, archive, backups):
 
     plan = []
     observed = set()
+    matches_previous = True
     for entry in manifest["files"]:
         path = safe_path(root, entry["path"])
         if not path.parent.is_dir():
             raise ValueError(f"游戏目录不完整 {entry['path']}")
         current = file_hash(path)
+        prior = entry.get("previous", entry["before"] if entry["path"].endswith(".resS") else entry["after"])
+        matches_previous &= current == prior
         if current == entry["before"]:
             observed.add("en")
+        elif "previous" in entry and current == entry["previous"]:
+            observed.add("previous")
         elif current == entry["after"]:
             observed.add("zh")
         else:
@@ -138,7 +143,10 @@ def patch_game(action, root, archive, backups):
             plan.append((entry, path, current, expected))
 
     if action == "check":
-        print({"en": "Steam 英文原版", "zh": "1227b 中文版"}.get(
+        if matches_previous:
+            print("1227b 中文版，可直接升级")
+            return
+        print({"previous": "1227b 中文版，可直接升级", "en": "Steam 英文原版", "zh": "1227c 中文版"}.get(
             next(iter(observed)) if len(observed) == 1 else "", "部分已安装，可重新安装或回退"))
         return
     if not plan:
@@ -159,6 +167,8 @@ def patch_game(action, root, archive, backups):
         if expected is None:
             continue
         mode = "reverse" if action == "restore" else "forward"
+        if "previous" in entry and current == entry["previous"]:
+            mode = "downgrade" if action == "restore" else "upgrade"
         output = b"".join(
             delta.apply(original[part["offset"]:part["offset"] + part["size"]],
                         archive.read(part["delta"]))
@@ -206,7 +216,7 @@ def patch_game(action, root, archive, backups):
         raise
     for index in range(len(plan)):
         (transaction / f"{index}.after").unlink(missing_ok=True)
-    print(f"{'已恢复英文' if action == 'restore' else '已安装 1227b 中文'}，核验 {len(plan)} 项变更。")
+    print(f"{'已恢复英文' if action == 'restore' else '已安装 1227c 中文'}，核验 {len(plan)} 项变更。")
 
 
 def main():
@@ -217,7 +227,7 @@ def main():
     root = args.game.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("请选择游戏根目录")
-    package = Path(__file__).with_name("HeroRealms-27471145-1227b.deltas.zip")
+    package = Path(__file__).with_name("HeroRealms-27471145-1227c.deltas.zip")
     with ZipFile(package) as archive:
         if args.action == "check":
             patch_game(args.action, root, archive, None)
@@ -237,3 +247,4 @@ if __name__ == "__main__":
     except (OSError, ValueError, KeyError) as error:
         print(f"补丁未完成。{error}", file=sys.stderr)
         sys.exit(1)
+

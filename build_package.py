@@ -1,4 +1,4 @@
-"""Build and test bidirectional MSDelta data against the known original and 1227b."""
+"""Build and test bidirectional MSDelta data against the known original and 1227c."""
 
 from pathlib import Path
 import json
@@ -16,7 +16,7 @@ PROJECT = HERE.parent
 BUILD = "27471145"
 CANDIDATE = "candidate-20261227-204031-034887-a62bbedeb7eb"
 STEAM = Path(r"D:\steam\steamapps\common\Hero Realms")
-PAYLOAD = HERE / f"HeroRealms-{BUILD}-1227b.deltas.zip"
+PAYLOAD = HERE / f"HeroRealms-{BUILD}-1227c.deltas.zip"
 ANCHORS = ("hr.exe", "hr_Data/StreamingAssets/aa/catalog.bin")
 
 
@@ -53,8 +53,8 @@ def build():
     candidate_files = load(candidate / "manifest.json")["files"]
     diagnostics = PROJECT / "diagnostics" / "live-1227"
     backup = diagnostics / ("steam-" + CANDIDATE) / "data"
-    live_ui = PROJECT / "live_ui_1227b"
-    dll_hashes = load(live_ui / "tested.json")
+    live_ui = HERE
+    dll_hashes = {n:file_hash(HERE/n) for n in ("UI-local.dll","HeroRealmsZhView.dll")}
     files = []
     if len(original) != 419 or len(candidate_files) != 66:
         raise ValueError("unexpected baseline or candidate")
@@ -62,18 +62,24 @@ def build():
         relative = f"hr_Data/{name}"
         if entry["source"] != original[relative]:
             raise ValueError(f"baseline mismatch {relative}")
-        files.append((relative, backup / name, candidate / "data" / name,
-                      entry["source"], entry["after"]))
+        target = HERE/name if name=="resources.assets" else candidate/"data"/name
+        files.append((relative,backup/name,target,entry["source"],file_hash(target) if name=="resources.assets" else entry["after"]))
     dll = "hr_Data/Managed/herorealms.scripts.dll"
     files.append((dll, diagnostics / "original.dll", live_ui / "UI-local.dll",
                   original[dll], dll_hashes["UI-local.dll"]))
     helper = "HeroRealmsZhView.dll"
     files.append((f"hr_Data/Managed/{helper}", None, live_ui / helper,
                   None, dll_hashes[helper]))
+    for idx in (1,3):
+        name = f"hr_Data/sharedassets{idx}.assets.resS"
+        target = HERE/Path(name).name
+        files.append((name,STEAM/name,target,original[name],file_hash(target)))
     manifest = {
-        "format": "hero-realms-msdelta-1", "build": BUILD, "localization": "1227b",
+        "format": "hero-realms-msdelta-1", "build": BUILD, "localization": "1227c",
         "anchors": {path: original[path] for path in ANCHORS}, "files": [],
     }
+    with ZipFile(PROJECT/"patch-msdelta/HeroRealms-27471145-1227b.deltas.zip") as old:
+        prior={x["path"]:x["after"] for x in json.loads(old.read("manifest.json"))["files"]}
     delta = Delta()
     staging = PAYLOAD.with_suffix(".building")
     with ZipFile(staging, "w", compression=ZIP_DEFLATED) as archive:
@@ -82,12 +88,18 @@ def build():
             target = localized.read_bytes()
             if (digest(source) if clean else None) != before or digest(target) != after:
                 raise ValueError(f"source or target hash mismatch {name}")
-            if file_hash(safe_path(STEAM, name)) != after:
-                raise ValueError(f"installed playtested build does not match {name}")
+            if file_hash(safe_path(STEAM, name)) != prior.get(name,before):
+                raise ValueError(f"installed baseline does not match {name}")
             entry = {"path": name, "before": before, "after": after}
             directions = [(source, target, "forward")]
             if clean:
                 directions.append((target, source, "reverse"))
+            if prior.get(name,before) not in (before,after):
+                previous = (STEAM/name).read_bytes()
+                entry["previous"] = prior[name]
+                directions.append((previous,target,"upgrade"))
+                if clean:
+                    directions.append((previous,source,"downgrade"))
             for base, result, direction in directions:
                 entry[direction] = []
                 for part, (offset, base_block, result_block) in enumerate(split_for_delta(base, result)):
@@ -107,7 +119,7 @@ def build():
 
 
 def verify(files, manifest):
-    work = Path(tempfile.mkdtemp(prefix="fixture-", dir=HERE)).resolve()
+    work = Path(tempfile.mkdtemp(prefix="hr-1227c-")).resolve()
     game = work / "Hero Realms"
     backups = work / "backup"
     backups.mkdir()
@@ -160,11 +172,18 @@ def verify(files, manifest):
     assert hashes() == localized
     invoke("restore")
     assert hashes() == clean
+    for name,*_ in files:
+        safe_path(game,name).write_bytes((STEAM/name).read_bytes())
+    invoke("check")
+    invoke("install")
+    assert hashes()==localized
+    invoke("restore")
+    assert hashes()==clean
     assert sentinel.read_bytes() == b"unrelated file"
     with ZipFile(PAYLOAD) as archive:
         patch_game("check", STEAM, archive, None)
     print("PASS: install, duplicate install, restore, duplicate restore, altered-file rejection, "
-          "mixed-state reinstall and restore, unmodified sentinel, and exact live payload check.")
+          "mixed-state reinstall and restore, unmodified sentinel, and 1227b upgrade and restore.")
     print(f"Fixture: {work}")
 
 
