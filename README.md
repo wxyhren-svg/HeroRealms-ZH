@@ -2,13 +2,13 @@
 
 为 Steam 版《英雄领域》提供简体中文界面，涵盖卡牌名称与效果、英雄职业、对局提示和游戏设置。部分按钮、悬浮提示和新闻仍显示英文。
 
-**[下载补丁 1227c](https://github.com/wxyhren-svg/HeroRealms-ZH/releases/download/1227c/HeroRealms-ZH-1227c-Steam27471145.zip)**　·　[安装与卸载](使用说明.md)　·　[反馈问题](https://github.com/wxyhren-svg/HeroRealms-ZH/issues)
+**[下载 Windows 一键安装器（1227c）](https://github.com/wxyhren-svg/HeroRealms-ZH/releases/download/1227c-setup/HeroRealms-ZH-1227c-Setup.exe)**　·　[安装与卸载](使用说明.md)　·　[反馈问题](https://github.com/wxyhren-svg/HeroRealms-ZH/issues)
 
-**1227c 更新**　补齐 183 个卡牌布局中的 233 处文字，修正卡牌收藏和购买预览中的类型名称，统一「守卫」图标。已安装 1227b 的玩家可直接升级。
+适用于 **Windows 64 位 · Steam Build 27471145**。需要正版游戏，无需安装 Python。
 
-**适用版本**　Windows 版 Steam Build 27471145　·　**安装环境**　Python 3.10 及以上
+退出游戏，双击安装器。确认自动识别的游戏目录后，点击「安装中文」或「升级到 1227c」。完成后从 Steam 启动游戏。
 
-本补丁需要正版游戏，采用二进制差分方式安装。安装时自动备份原文件，卸载后恢复英文。
+安装器会先备份原文件。已安装 1227c 的玩家无需重复安装，重新打开安装器即可恢复英文。
 
 ## 实机截图
 

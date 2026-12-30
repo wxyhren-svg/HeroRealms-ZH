@@ -143,12 +143,11 @@ def patch_game(action, root, archive, backups):
             plan.append((entry, path, current, expected))
 
     if action == "check":
-        if matches_previous:
-            print("1227b 中文版，可直接升级")
-            return
-        print({"previous": "1227b 中文版，可直接升级", "en": "Steam 英文原版", "zh": "1227c 中文版"}.get(
-            next(iter(observed)) if len(observed) == 1 else "", "部分已安装，可重新安装或回退"))
-        return
+        state = "previous" if matches_previous else (
+            "en" if observed == {"en"} else "zh" if observed == {"zh"} else "mixed")
+        print({"previous": "1227b 中文版，可直接升级", "en": "Steam 英文原版",
+               "zh": "1227c 中文版", "mixed": "部分已安装，可重新安装或回退"}[state])
+        return state
     if not plan:
         print("已处于所请求的版本。")
         return
@@ -224,21 +223,24 @@ def main():
     parser.add_argument("action", choices=("check", "install", "restore"))
     parser.add_argument("game", type=Path, help="游戏根目录，即 hr.exe 所在目录")
     args = parser.parse_args()
-    root = args.game.resolve(strict=True)
+    run(args.action, args.game)
+
+
+def run(action, game):
+    root = game.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("请选择游戏根目录")
     package = Path(__file__).with_name("HeroRealms-27471145-1227c.deltas.zip")
     with ZipFile(package) as archive:
-        if args.action == "check":
-            patch_game(args.action, root, archive, None)
-            return
+        if action == "check":
+            return patch_game(action, root, archive, None)
         location = Path(os.environ["LOCALAPPDATA"]) / "HeroRealmsZhPatch"
         backups = location / digest(os.path.normcase(str(root)).encode())[:20]
         backups.mkdir(parents=True, exist_ok=True)
         with (backups / "patch.lock").open("a+b") as lock:
             lock.seek(0)
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            patch_game(args.action, root, archive, backups)
+            patch_game(action, root, archive, backups)
 
 
 if __name__ == "__main__":
@@ -247,4 +249,3 @@ if __name__ == "__main__":
     except (OSError, ValueError, KeyError) as error:
         print(f"补丁未完成。{error}", file=sys.stderr)
         sys.exit(1)
-
